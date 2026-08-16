@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Git Desk — ノートの順で手を動かす</title>
+<style>
+:root{
+  --bg:#0e1015; --panel:#171a21; --panel2:#1f232c; --panel3:#272c38;
+  --line:#282d38; --line2:#39404f;
+  --ink:#eaeef6; --ink2:#c0c7d4; --muted:#868e9f; --dim:#5a6272;
+  --gold:#ffc857; --gold-d:#b8862a;
+  --wt:#5fdd9a; --sa:#ffc857; --lr:#66b8ff; --rr:#b98cff; --fs:#8fa6c4;
+  --ng:#ff6f6f;
+  --mono:"Cascadia Mono","Consolas","SF Mono",Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--ink);
+  font-family:"Segoe UI","Yu Gothic UI","Hiragino Kaku Gothic ProN",Meiryo,sans-serif;font-size:13px;line-height:1.55}
+button{font-family:inherit}
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-thumb{background:#313744;border-radius:5px}
+#app{height:100dvh;display:flex;flex-direction:column}
+
+/* header */
+header{flex:0 0 46px;display:flex;align-items:center;gap:12px;padding:0 14px;background:var(--panel);border-bottom:1px solid var(--line)}
+.brand{font-weight:600;font-size:14px}.brand span{color:var(--gold)}
+.sp{flex:1}
+.kpi{font-size:11px;color:var(--muted)}.kpi b{color:var(--ink);font-size:15px}
+.kpi.g b{color:var(--gold)}
+.combo{min-width:70px;text-align:center;padding:3px 8px;border-radius:7px;background:#1b1911;border:1px solid #383014}
+.combo b{display:block;font-size:15px;color:var(--gold);line-height:1.1}
+.combo span{font-size:8.5px;color:var(--dim);letter-spacing:.1em}
+.combo.hot{background:#2c2413;border-color:var(--gold)}
+.combo.pulse{animation:cp .4s cubic-bezier(.2,1.6,.4,1)}
+@keyframes cp{0%{transform:scale(1)}45%{transform:scale(1.13)}100%{transform:scale(1)}}
+.hbtn{background:var(--panel2);border:1px solid var(--line);color:var(--ink2);border-radius:6px;padding:5px 10px;font-size:11.5px;cursor:pointer}
+.hbtn:hover{background:var(--panel3);color:var(--ink)}
+
+main{flex:1;display:grid;grid-template-columns:252px minmax(0,1fr) 286px;min-height:0}
+.pane{min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.pane.l{background:var(--panel);border-right:1px solid var(--line)}
+.pane.r{background:var(--panel);border-left:1px solid var(--line)}
+.pane.c{background:var(--bg);padding:10px 14px;gap:9px}
+.ph{padding:9px 12px 6px;font-size:9.5px;letter-spacing:.14em;color:var(--dim);font-weight:600;display:flex;gap:6px;flex:0 0 auto}
+.ph .c{margin-left:auto;color:var(--gold);letter-spacing:0;font-size:11px}
+.scroll{flex:1;min-height:0;overflow-y:auto;padding:0 10px 10px}
+
+/* skills */
+.sk{background:#12151c;border:1px solid var(--line);border-radius:8px;padding:6px 9px;margin-bottom:5px;position:relative}
+.sk.lock{opacity:.3}
+.sk.new{animation:skin .6s cubic-bezier(.2,1.5,.4,1)}
+@keyframes skin{0%{transform:scale(.88);box-shadow:0 0 0 0 rgba(255,200,87,.7)}100%{transform:scale(1);box-shadow:0 0 0 12px rgba(255,200,87,0)}}
+.sk .c{font-family:var(--mono);font-size:11.5px;color:var(--gold)}
+.sk.lock .c{color:var(--dim)}
+.sk .n{font-size:10.5px;color:var(--ink2)}
+.sk .u{position:absolute;right:8px;top:7px;font-size:9.5px;color:var(--dim)}
+.sk .grp{font-size:9px;color:var(--dim)}
+.skhead{font-size:9.5px;color:var(--dim);letter-spacing:.1em;margin:8px 0 4px;padding-left:2px}
+
+/* insights */
+.ins{background:#12151c;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:6px;font-size:11.5px;line-height:1.7}
+.ins .k{display:block;font-size:9.5px;color:var(--gold);margin-bottom:3px}
+.ins code{font-family:var(--mono);font-size:11px;color:var(--gold)}
+.ins.new{animation:iin .45s ease}
+@keyframes iin{from{opacity:0;transform:translateY(-7px)}to{opacity:1;transform:none}}
+
+/* mission */
+.mis{flex:0 0 auto;background:#131a16;border:1px solid #26402e;border-radius:10px;padding:9px 12px}
+.mis .n{font-family:var(--mono);font-size:10px;color:var(--wt)}
+.mis h2{margin:2px 0 4px;font-size:16px}
+.mis p{margin:0;font-size:12.5px;color:var(--ink2)}
+.mis code{font-family:var(--mono);color:var(--gold);font-size:12px}
+.steps{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.stp{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);
+  background:#151a17;border:1px solid var(--line);border-radius:99px;padding:3px 10px}
+.stp .b{width:13px;height:13px;border-radius:3px;border:1.5px solid var(--line2);display:grid;place-items:center;font-size:9px;color:transparent}
+.stp.on{color:var(--wt);border-color:rgba(95,221,154,.45);background:rgba(95,221,154,.09)}
+.stp.on .b{background:var(--wt);border-color:var(--wt);color:#08210f}
+.stp.just{animation:cp .5s cubic-bezier(.2,1.7,.4,1)}
+
+/* mentor */
+.men{flex:0 0 auto;display:flex;gap:9px;align-items:flex-start;background:#141822;border:1px solid var(--line);
+  border-radius:10px;padding:8px 10px;transition:border-color .3s}
+.men.imp{border-color:var(--gold);box-shadow:0 0 16px rgba(255,200,87,.12)}
+.men .f{width:34px;height:34px;flex:0 0 34px;border-radius:9px;background:#1e2430;display:grid;place-items:center}
+.men .f svg{width:27px;height:27px}
+.men .nm{font-size:9.5px;color:var(--dim)}
+.men .t{font-size:12.5px;line-height:1.6}
+.men .t code{font-family:var(--mono);color:var(--gold);font-size:12px}
+.men .t b{color:var(--gold)}
+.men.pulse{animation:mp .45s cubic-bezier(.2,1.5,.4,1)}
+@keyframes mp{0%{opacity:.5;transform:translateY(3px)}100%{opacity:1;transform:none}}
+
+/* stage view */
+.stage{flex:0 0 auto}
+.fsbox{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--fs);border-radius:9px;padding:8px 11px}
+.fsbox .h{display:flex;align-items:center;gap:7px;font-size:11.5px;font-weight:600}
+.fsbox .p{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--gold)}
+.fsbox .b{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;min-height:24px}
+.fsbox .cfg{margin-top:7px;font-size:11px;color:var(--muted);border-top:1px dashed var(--line);padding-top:6px}
+.flow{display:grid;grid-template-columns:1fr 64px 1fr 64px 1fr 64px 1fr;align-items:stretch}
+.zone{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:7px 9px;min-height:96px;display:flex;flex-direction:column}
+.zone .h{font-size:11px;font-weight:600;display:flex;align-items:center;gap:6px}
+.zone .h .d{width:8px;height:8px;border-radius:2px}
+.zone .j{font-size:9px;color:var(--dim);margin:2px 0 5px}
+.zone .b{flex:1;display:flex;flex-direction:column;gap:4px;overflow-y:auto;max-height:74px}
+.zone.wt{border-top:2px solid var(--wt)} .zone.wt .d{background:var(--wt)}
+.zone.sa{border-top:2px solid var(--sa)} .zone.sa .d{background:var(--sa)}
+.zone.lr{border-top:2px solid var(--lr)} .zone.lr .d{background:var(--lr)}
+.zone.rr{border-top:2px solid var(--rr)} .zone.rr .d{background:var(--rr)}
+.zone.flash{animation:zf .8s}
+@keyframes zf{0%{background:#2a3040}100%{background:var(--panel)}}
+.itm{font-family:var(--mono);font-size:10.5px;background:var(--panel2);border:1px solid var(--line2);border-radius:5px;
+  padding:3px 7px;display:flex;align-items:center;gap:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.itm .g{font-size:8.5px;padding:0 4px;border-radius:3px;background:#2c1e1e;color:#ff9b8a}
+.itm .g.s{background:#14261d;color:var(--wt)}
+.itm.cm{display:block;background:#182333;border-color:#2c4763;color:#bcd8f5}
+.itm.cm b{color:var(--lr);font-weight:400}
+.itm.cm.p{background:#211a30;border-color:#453667;color:#dcc9f7}.itm.cm.p b{color:var(--rr)}
+.itm.dir{color:#cfe0f5}
+.emp{font-size:10px;color:#454b58}
+.brow{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:4px}
+.bch{font-size:9.5px;padding:1px 8px;border-radius:99px;background:#1e2029;border:1px solid var(--line);color:var(--muted)}
+.bch.cur{background:var(--gold);color:#241c08;border-color:var(--gold)}
+
+/* wires */
+.conn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0 2px}
+.wlbl{font-family:var(--mono);font-size:8px;color:var(--dim);white-space:nowrap;transition:color .3s}
+.conn.live .wlbl{color:var(--gold)}
+.wire{position:relative;width:100%;height:4px;background:#1e2330;border:1px solid #262c3a;border-radius:3px}
+.wire .fl{position:absolute;inset:0;border-radius:3px;opacity:0;transition:opacity .3s;
+  background:repeating-linear-gradient(90deg,rgba(255,200,87,0) 0 5px,rgba(255,200,87,.8) 5px 10px);background-size:10px 100%}
+.conn.live .wire{border-color:var(--gold-d);box-shadow:0 0 9px rgba(255,200,87,.22)}
+.conn.live .wire .fl{opacity:1;animation:fd .7s linear infinite}
+@keyframes fd{from{background-position:0 0}to{background-position:10px 0}}
+.wire .dot{position:absolute;top:50%;left:0;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;
+  background:#fff;box-shadow:0 0 12px var(--gold),0 0 20px var(--gold);opacity:0}
+.conn.zap .wire .dot{animation:zfw .55s cubic-bezier(.35,0,.5,1)}
+@keyframes zfw{0%{opacity:1;left:0}100%{opacity:0;left:100%}}
+.conn.zapr .wire .dot{animation:zrv .55s cubic-bezier(.35,0,.5,1);background:#a8ffd0;box-shadow:0 0 12px var(--wt)}
+@keyframes zrv{0%{opacity:1;left:100%}100%{opacity:0;left:0}}
+.rev{font-family:var(--mono);font-size:7.5px;color:#3f4759}
+.conn.liverev .rev{color:var(--wt)}
+
+/* terminal */
+.term{flex:1;min-height:0;display:flex;flex-direction:column;background:#090b10;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.tbar{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:5px 11px;background:#11151c;border-bottom:1px solid var(--line);
+  font-size:9.5px;color:var(--dim);letter-spacing:.12em}
+.tbar .r{margin-left:auto;letter-spacing:0;font-size:10.5px;color:var(--muted);font-family:var(--mono)}
+.out{flex:1;min-height:60px;overflow-y:auto;padding:9px 12px;font-family:var(--mono);font-size:12px;line-height:1.55;white-space:pre-wrap;color:var(--ink2)}
+.cr{display:flex;align-items:baseline;gap:8px;margin-top:5px}
+.ct{color:var(--gold)}
+.vd{font-size:10px;padding:1px 7px;border-radius:99px;white-space:nowrap;animation:vin .3s cubic-bezier(.2,1.7,.4,1)}
+@keyframes vin{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:scale(1)}}
+.vd.o{background:#12301f;color:var(--wt);border:1px solid #2b6a45}
+.vd.n{background:#301414;color:var(--ng);border:1px solid #6b2b2b}
+.vd.i{background:#12243a;color:var(--lr);border:1px solid #2b4d75}
+.vd.m{background:#2c2612;color:var(--gold);border:1px solid #6a5527}
+.er{color:var(--ng)}.ok{color:var(--wt)}.dm{color:var(--dim)}.why{color:var(--muted)}
+.inrow{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid var(--line);background:#0c0f15}
+.inrow .ps{font-family:var(--mono);color:var(--wt);font-size:13px}
+.inrow input{flex:1;background:transparent;border:0;outline:0;color:var(--ink);font-family:var(--mono);font-size:13.5px}
+.inrow input::placeholder{color:#454c5c}
+.inrow.shake{animation:shk .3s}
+@keyframes shk{0%,100%{transform:none}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.chips{flex:0 0 auto;display:flex;gap:6px;padding:7px 12px;border-top:1px dashed var(--line);background:#0c0f15;
+  overflow-x:auto;align-items:center}
+.chips .lb{font-size:10px;color:var(--dim);flex:0 0 auto}
+.chip{flex:0 0 auto;font-family:var(--mono);font-size:11.5px;padding:4px 10px;border-radius:6px;
+  background:#181d26;border:1px solid var(--line2);color:var(--ink2);cursor:pointer}
+.chip:hover{border-color:var(--gold-d);color:var(--ink)}
+.chip.jp{font-family:inherit}
+.tools{flex:0 0 auto;display:flex;gap:6px;padding:6px 12px;border-top:1px dashed var(--line);background:#0c0f15;align-items:center}
+.tb{background:#161b23;border:1px solid var(--line2);color:var(--ink2);border-radius:5px;padding:3px 9px;font-size:10.5px;cursor:pointer}
+.tb:hover{border-color:var(--gold-d);color:var(--ink)}
+.tools .nt{margin-left:auto;font-size:10px;color:var(--dim)}
+
+/* overlays */
+#fx{position:fixed;inset:0;pointer-events:none;z-index:60}
+.pop{position:absolute;font-weight:700;font-size:16px;color:var(--gold);animation:pu .9s ease-out both;text-shadow:0 2px 8px #000}
+@keyframes pu{0%{opacity:0;transform:translate(-50%,4px)}25%{opacity:1;transform:translate(-50%,-10px)}100%{opacity:0;transform:translate(-50%,-46px)}}
+.mask{position:fixed;inset:0;background:rgba(5,7,11,.82);display:none;align-items:center;justify-content:center;z-index:80;padding:24px}
+.mask.on{display:flex}
+.card{width:min(440px,100%);background:var(--panel);border:1px solid var(--line2);border-radius:14px;padding:22px;text-align:center;max-height:86vh;overflow-y:auto}
+.card .tag{font-size:10px;letter-spacing:.3em;color:var(--gold)}
+.card .cm{font-family:var(--mono);font-size:20px;color:var(--gold);margin:9px 0 3px;word-break:break-all}
+.card h3{margin:4px 0 7px;font-size:16px}
+.card p{margin:0;font-size:12.5px;color:var(--ink2);line-height:1.75}
+.card p code{font-family:var(--mono);color:var(--gold)}
+.card .rk{font-size:42px;font-weight:800;margin:4px 0}
+.rk.S{color:#ffd166}.rk.A{color:#5fdd9a}.rk.B{color:#66b8ff}
+.card .rw{display:flex;justify-content:space-between;font-size:12.5px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-top:6px}
+.card .rw b{color:var(--gold)}
+.mb{width:100%;margin-top:14px;padding:11px;border-radius:9px;font-size:14px;font-weight:600;cursor:pointer;
+  background:linear-gradient(180deg,#ffd97a,var(--gold));color:#241c08;border:0}
+.mb.g{background:var(--panel2);color:var(--ink);border:1px solid var(--line2);margin-top:8px}
+#start{position:fixed;inset:0;z-index:90;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:32px;text-align:center}
+#start h1{font-size:29px;margin:0}#start h1 span{color:var(--gold)}
+#start p{font-size:13.5px;color:var(--muted);line-height:1.9;margin:0;max-width:620px}
+#start .g{display:flex;gap:11px;flex-wrap:wrap;justify-content:center;margin-top:4px}
+#start .g div{width:196px;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:12px;text-align:left}
+#start .g b{display:block;font-size:12px;color:var(--gold);margin-bottom:3px}
+#start .g p{font-size:11.5px;line-height:1.6}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">Git <span>Desk</span></div>
+    <div class="kpi" id="h-step">STEP 1 / 8</div>
+    <div class="sp"></div>
+    <div class="kpi">おぼえた技 <b id="h-sk">0</b><span style="color:var(--dim)">/13</span></div>
+    <div class="combo" id="h-combo"><b>0</b><span>COMBO</span></div>
+    <div class="kpi g">SCORE <b id="h-score">0</b></div>
+    <button class="hbtn" id="btn-log">ログを書き出す</button>
+    <button class="hbtn" id="btn-reset">最初から</button>
+  </header>
+
+  <main>
+    <div class="pane l">
+      <div class="ph">おぼえた技<span class="c" id="l-c"></span></div>
+      <div class="scroll" id="skills"></div>
+    </div>
+    <div class="pane c">
+      <div class="mis" id="mis"></div>
+      <div class="men" id="men"><div class="f" id="face"></div>
+        <div><div class="nm">先輩エンジニア・ナオ</div><div class="t" id="mtx">…</div></div></div>
+      <div class="stage" id="stage"></div>
+      <div class="term">
+        <div class="tbar">TERMINAL<span class="r" id="t-ps">~</span></div>
+        <div class="out" id="out"></div>
+        <div class="chips" id="chips"></div>
+        <div class="inrow" id="inrow"><span class="ps">$</span>
+          <input id="in" autocomplete="off" spellcheck="false" placeholder="コマンドを打つ（Tab 補完 / ↑↓ 履歴）"></div>
+        <div class="tools">
+          <button class="tb" id="btn-hint">ヒント</button>
+          <button class="tb" id="btn-sk">使える技</button>
+          <button class="tb" id="btn-give" style="display:none;border-color:#5c3a1e;color:#ff9d5c">切り上げる</button>
+          <span class="nt">手順は書いてありません。下のチップは入力欄に文字を入れるだけの補助です</span>
+        </div>
+      </div>
+    </div>
+    <div class="pane r">
+      <div class="ph">気づき<span class="c" id="r-c"></span></div>
+      <div class="scroll" id="ins"></div>
+    </div>
+  </main>
+</div>
+<div id="fx"></div>
+<div class="mask" id="mask"><div class="card" id="card"></div></div>
+
+<div id="start">
+  <h1>Git <span>Desk</span></h1>
+  <p>昨日ノートに書いた順番を、そのまま手で通します。<br>
+     <b style="color:var(--gold)">PCの中を歩く</b>ところから始めて、<b style="color:var(--gold)">プルリクエストを出す</b>ところまで。</p>
+  <div class="g">
+    <div><b>ノートの順番</b><p>pwd / ls / mkdir / cd → git config → git init → 控え室 → commit → push → pull → branch → PR</p></div>
+    <div><b>自分で打つ</b><p>手順は書いてありません。迷ったら下のチップで入力を補助できます。</p></div>
+    <div><b>詰まらない</b><p>止まると先輩が助けに来ます。それでもダメなら切り上げて次へ進めます。</p></div>
+  </div>
+  <button class="mb" id="btn-start" style="max-width:250px">はじめる（Enter）</button>
+</div>
+
+<script>
+"use strict";
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+
+/* ---------- audio ---------- */
+const A={c:null,init(){if(!this.c){try{this.c=new(window.AudioContext||window.webkitAudioContext)();}catch(e){}}
+  if(this.c&&this.c.state==="suspended")this.c.resume();},
+ t(f,d,ty="square",v=.05,sl=0){if(!this.c)return;const n=this.c.currentTime,o=this.c.createOscillator(),g=this.c.createGain();
+  o.type=ty;o.frequency.setValueAtTime(f,n);if(sl)o.frequency.exponentialRampToValueAtTime(Math.max(50,f*sl),n+d);
+  g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.0001,n+d);o.connect(g);g.connect(this.c.destination);o.start(n);o.stop(n+d+.02);},
+ q(l){l.forEach(([f,d,dl,ty,v])=>setTimeout(()=>this.t(f,d,ty||"square",v||.05),dl));},
+ s(k,n){switch(k){
+  case"ok":{const b=520+Math.min(n||0,8)*42;this.q([[b,.055,0],[b*1.5,.085,50]]);break;}
+  case"ng":this.t(150,.2,"sawtooth",.055,.55);break;
+  case"info":this.t(430,.045,"triangle",.035);break;
+  case"learn":this.q([[523,.09,0],[659,.09,85],[784,.09,170],[1046,.16,255],[1318,.32,340,"triangle",.075]]);break;
+  case"done":this.q([[523,.1,0],[659,.1,90],[784,.28,180,"triangle",.07]]);break;}}};
+function pop(el,tx){if(!el)return;const r=el.getBoundingClientRect(),d=document.createElement("div");
+  d.className="pop";d.textContent=tx;d.style.left=(r.left+r.width/2)+"px";d.style.top=r.top+"px";
+  $("#fx").appendChild(d);setTimeout(()=>d.remove(),920);}
+
+/* ---------- mentor ---------- */
+const F={
+ n:`<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#2e3a4d"/><circle cx="11" cy="14" r="2" fill="#cfe0f5"/><circle cx="21" cy="14" r="2" fill="#cfe0f5"/><path d="M11 21c2 2 8 2 10 0" stroke="#cfe0f5" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>`,
+ h:`<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#2b4536"/><path d="M8.5 14c1.5-2 3.5-2 5 0M18.5 14c1.5-2 3.5-2 5 0" stroke="#9fe9c0" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M10 20c2.5 3.5 9.5 3.5 12 0" stroke="#9fe9c0" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>`,
+ w:`<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#4a3320"/><circle cx="11" cy="15" r="2" fill="#ffd0a8"/><circle cx="21" cy="15" r="2" fill="#ffd0a8"/><path d="M8 10.5l5 1.5M24 10.5l-5 1.5" stroke="#ffd0a8" stroke-width="1.5" stroke-linecap="round"/><path d="M11 23c2-2 8-2 10 0" stroke="#ffd0a8" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>`,
+ t:`<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#33405a"/><path d="M8.5 14h5M18.5 14h5" stroke="#cfe0f5" stroke-width="1.8" stroke-linecap="round"/><path d="M12 21h8" stroke="#cfe0f5" stroke-width="1.6" stroke-linecap="round"/></svg>`};
+function say(t,m,imp){const e=$("#men");$("#face").innerHTML=F[m||"n"];$("#mtx").innerHTML=t;
+  e.classList.remove("imp","pulse");void e.offsetWidth;e.classList.add("pulse");if(imp)e.classList.add("imp");
+  if(G)G.log.push({t:el(),k:"say",v:t.replace(/<[^>]+>/g,"")});}
+
+/* ---------- 技（ノートの並び） ---------- */
+const SK=[
+ {id:"pwd",g:"CLIの基本",c:"pwd",n:"いまどこにいる？",d:"自分がどのフォルダにいるかを表示する。迷子になったらこれ。"},
+ {id:"ls",g:"CLIの基本",c:"ls",n:"中身を見る",d:"いまのフォルダに何があるかを一覧する。"},
+ {id:"mkdir",g:"CLIの基本",c:"mkdir <名前>",n:"フォルダを作る",d:"新しいディレクトリを作る。",w:"作っただけでは中に入らない。"},
+ {id:"cd",g:"CLIの基本",c:"cd <名前>",n:"移動する",d:"別のフォルダへ移る。<code>cd ..</code> で1つ上へ。"},
+ {id:"config",g:"準備",c:"git config --global user.name",n:"名乗る",
+  d:"コミットに刻まれる名前とメールを設定する。<b>最初に1回だけ</b>。"},
+ {id:"init",g:"準備",c:"git init",n:"リポジトリを作る",
+  d:"このフォルダを Git の管理下に置く。<code>.git</code> ができる。ここが<b>変更履歴を保管する場所</b>。"},
+ {id:"status",g:"日々の作業",c:"git status",n:"状態を読む",d:"どのファイルがどこにいるかを表示する。迷ったらまずこれ。"},
+ {id:"add",g:"日々の作業",c:"git add <file>",n:"控え室に入れる",
+  d:"変更をステージングエリア（控え室）へ。<b>送るものを選り分ける場所</b>。",w:"これだけでは履歴に残らない。"},
+ {id:"commit",g:"日々の作業",c:'git commit -m "..."',n:"個人リポジトリに登録",
+  d:"控え室の中身をローカルリポジトリに記録する。",w:"まだ自分のPCの中だけ。"},
+ {id:"push",g:"共有",c:"git push origin main",n:"共有リポジトリに登録",
+  d:"ローカルの履歴をリモート（GitHub）へ送る。ここで初めて他人に見える。"},
+ {id:"pull",g:"共有",c:"git pull origin main",n:"共有から引き出す",
+  d:"リモートの変更を手元に取り込む。<b>作業を始める前に打つ</b>習慣を。"},
+ {id:"branch",g:"ブランチとPR",c:"git branch <名前>",n:"枝を切る",d:"main を壊さずに作業する枝を作る。",w:"作っただけでは移動しない。"},
+ {id:"switch",g:"ブランチとPR",c:"git switch <名前>",n:"枝を移る",d:"作業するブランチを切り替える。"}
+];
+const SKN=SK.length;
+
+/* ---------- 世界 ---------- */
+function W(){return{cwd:"~",dirs:{"~":["memo.txt"]},inited:false,name:null,email:null,
+  files:[],commits:[],pushed:0,remoteAhead:0,branches:["main"],cur:"main",pr:false};}
+const wt=s=>s.files.filter(f=>f.st==="u"||f.st==="m");
+const sa=s=>s.files.filter(f=>f.st==="s");
+const mainC=s=>s.commits.filter(c=>c.br==="main").length;
+const hid=n=>"7c4a9f2e51d8b63".substr((n*4)%8,7);
+
+/* ---------- ステップ ---------- */
+const ST=[
+{n:"STEP 1",t:"まず、いまどこにいるか",
+ w:"ターミナルを開いたら最初にやること。<b>自分の居場所と、そこに何があるか</b>を確かめてください。",
+ brief:"パソコンの中を、マウスじゃなく言葉で歩く練習からだ。まず<b>今いる場所</b>を出してみよう。次に<b>中身の一覧</b>。この2つは一生使う。",
+ teach:["pwd","ls"], chips:["pwd","ls"],
+ steps:[{id:"a",l:"居場所を見る",ck:(s,f)=>f.pwd},{id:"b",l:"中身を見る",ck:(s,f)=>f.ls}],
+ hints:["3文字。print working directory の略","pwd と打つ","pwd → ls"],
+ ins:{k:"CLIの基本",v:"マウスでフォルダを開く代わりに、<code>pwd</code> で居場所、<code>ls</code> で中身を見る。Git はこの上で動く。"}},
+
+{n:"STEP 2",t:"作業するフォルダを作る",
+ w:"<code>project</code> という名前のフォルダを作って、<b>その中に入って</b>ください。",
+ brief:"作るのが <code>mkdir</code>、移るのが <code>cd</code>。<b>作っただけでは中に入らない</b>。2手で1セットだ。",
+ teach:["mkdir","cd"], chips:["mkdir project","cd project","cd .."],
+ steps:[{id:"a",l:"project を作る",ck:s=>s.dirs["~"].includes("project")},
+        {id:"b",l:"中へ移動",ck:s=>s.cwd==="~/project"}],
+ hints:["make directory の略","mkdir project","mkdir project → cd project"],
+ ins:{k:"mkdir と cd",v:"<code>mkdir</code> は作るだけ。中に入るには <code>cd</code> が要る。<b>作る／移る は別の操作</b>。ブランチでも同じ形が出てくる。"}},
+
+{n:"STEP 3",t:"自分が誰かを Git に教える",
+ w:"コミットには「誰が」が刻まれます。<b>名前とメール</b>を設定してください。",
+ brief:"これは<b>最初に1回だけ</b>。設定しないと、誰が変更したのか履歴に残らない。<code>--global</code> はこのPC全体という意味だ。",
+ teach:["config"], chips:['git config --global user.name "mori"','git config --global user.email "mori@example.com"'],
+ steps:[{id:"a",l:"名前",ck:s=>!!s.name},{id:"b",l:"メール",ck:s=>!!s.email}],
+ hints:['git config --global user.name "名前" の形','引用符の中に自分の名前を入れる','git config --global user.name "mori" → user.email も同じ形'],
+ ins:{k:"git config",v:"<code>--global</code> はPC全体の設定。プロジェクトごとに変えることもできる。名前とメールは<b>コミットに刻まれて残る</b>。"}},
+
+{n:"STEP 4",t:"リポジトリを作る",
+ w:"このフォルダを Git の管理下に置いて、状態を確認してください。",
+ brief:"<code>git init</code> を打つと <code>.git</code> という隠しフォルダができる。<b>ここが変更履歴の保管場所</b>だ。打った瞬間から Git が見張り始める。",
+ teach:["init","status"], chips:["git init","git status","ls"],
+ steps:[{id:"a",l:"init する",ck:s=>s.inited},{id:"b",l:"状態を見る",ck:(s,f)=>f.status}],
+ hints:["initialize の略","git init","git init → git status"],
+ ins:{k:"リポジトリとは",v:"変更履歴を保管する場所のこと。<code>git init</code> でできた <code>.git</code> の中に全部入っている。これを消すと履歴も消える。"}},
+
+{n:"STEP 5",t:"控え室に入れて、記録する",
+ w:"<code>index.html</code> を控え室（ステージングエリア）に入れて、コミットしてください。",
+ brief:"ここが Git の心臓部だ。<b>①控え室に入れる → ②記録する</b>。控え室は「送るものを選り分ける場所」。全部まとめて記録する必要はない。",
+ teach:["add","commit"], chips:["git status","git add index.html",'git commit -m "feat: トップページを追加"'],
+ enter:s=>{s.files.push({name:"index.html",st:"u"});s.dirs["~/project"]=["index.html"];},
+ steps:[{id:"a",l:"控え室へ",ck:s=>sa(s).length>0||s.commits.length>0},
+        {id:"b",l:"コミット",ck:s=>s.commits.length>0}],
+ hints:["まず控え室に入れる技","git add index.html","git add index.html → git commit -m \"feat: トップページを追加\""],
+ ins:{k:"控え室があるわけ",v:"変更を全部まとめて記録する必要はない。<b>選り分けるため</b>に控え室がある。だから add と commit は分かれている。"}},
+
+{n:"STEP 6",t:"共有リポジトリに送る",
+ w:"コミットした内容を GitHub（リモート）へ送ってください。",
+ brief:"commit は<b>自分のPCの中</b>だけの操作。push して初めて他人に見える。「直したのに反映されない」の原因は、だいたいこれだ。",
+ teach:["push"], chips:["git status","git push origin main"],
+ steps:[{id:"a",l:"push",ck:s=>s.pushed>=mainC(s)&&mainC(s)>0}],
+ hints:["送る技","git push origin main","git push origin main"],
+ ins:{k:"commit と push",v:"個人リポジトリに登録するのが commit、共有リポジトリに登録するのが push。<b>2段階</b>になっている。"}},
+
+{n:"STEP 7",t:"人の変更を引き出す",
+ w:"同僚が2件 push しました。<b>手元に取り込んで</b>ください。",
+ brief:"共有から引き出すのが <code>pull</code>。作業を<b>始める前</b>に打つのが習慣だ。これを飛ばすと、あとで衝突して面倒になる。",
+ teach:["pull"], chips:["git status","git pull origin main"],
+ enter:s=>{s.remoteAhead=2;},
+ steps:[{id:"a",l:"pull する",ck:s=>s.remoteAhead===0}],
+ hints:["引き出す技","git pull origin main","git pull origin main"],
+ ins:{k:"朝 pull、帰る前 push",v:"リモートの変更を先に取り込んでから作業を始める。これが基本の型。"}},
+
+{n:"STEP 8",t:"枝を切って、レビューに出す",
+ w:"新機能は main で直接やりません。<b>枝を作り、移り、そこでコミットして</b>、プルリクエストを出してください。",
+ brief:"main はみんなの本流だ。直接いじらない。枝を切って、そこで作って、<b>PR でレビューをもらってから</b>合流させる。これが GitHub の型。<br>ここでも「作る」と「移る」は別だぞ。",
+ teach:["branch","switch"], chips:["git branch feature","git switch feature","git add feature.js",'git commit -m "feat: 新機能"',"gh pr create"],
+ enter:s=>{s.files.push({name:"feature.js",st:"u"});s.dirs["~/project"]=(s.dirs["~/project"]||[]).concat("feature.js");},
+ steps:[{id:"a",l:"枝を作る",ck:s=>s.branches.length>1},
+        {id:"b",l:"枝へ移る",ck:s=>s.cur!=="main"},
+        {id:"c",l:"枝でコミット",ck:s=>s.commits.some(c=>c.br!=="main")},
+        {id:"d",l:"PRを出す",ck:s=>s.pr}],
+ rescue:(s,f)=>{
+   if(f.done_c) return null;
+   if(s.commits.some(c=>c.br!=="main")) return null;
+   if(s.files.some(x=>/^feature/.test(x.name)&&x.st!=="c")) return null;
+   if(f.gave) return null; f.gave=1;
+   s.files.push({name:"feature2.js",st:"u"});
+   return {t:`おっと、<b>main の上でコミットしてしまった</b>な。枝に持っていくものが無くなった。<br>よくある事故だ。追加の変更 <code>feature2.js</code> を用意した。<b>今度は枝に移ってから</b> add → commit だ。`,m:"w"};},
+ hints:["枝を作る技と、移る技は別々","git branch feature → git switch feature",'git branch feature → git switch feature → git add feature.js → git commit -m "feat: 新機能" → gh pr create'],
+ ins:{k:"プルリクエスト",v:"「この枝を main に入れていいですか」という<b>お伺い</b>。ここでレビューやコメントがつく。GitHub がソーシャルコーディングと呼ばれるのはこの仕組みのため。"}}
+];
+
+/* ---------- 進行 ---------- */
+let G,T0=Date.now();
+const el=()=>{const s=Math.floor((Date.now()-T0)/1000);return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");};
+function boot(){
+  T0=Date.now();
+  G={i:-1,s:W(),f:{},done:new Set(),sk:{},ins:[],insK:new Set(),log:[],score:0,combo:0,maxCombo:0,
+     cmd:0,err:0,waste:0,hintI:0,stuck:0,ranks:[],hist:[],stats:[],jobStart:Date.now()};
+  SK.forEach(k=>G.sk[k.id]=0);
+  $("#ins").innerHTML=""; nextStep();
+}
+function nextStep(){load(G.i+1);}
+function load(i){
+  const st=ST[i]; if(!st) return end();
+  G.i=i; G.f={}; G.done=new Set(); G.hintI=0; G.cmd=0; G.err=0; G.waste=0; G.stuck=0; G.jobStart=Date.now();
+  if(st.enter) st.enter(G.s);
+  G.log.push({t:el(),k:"step",v:st.n+" "+st.t});
+  $("#out").innerHTML="";
+  line(`<span class="dm">── ${st.n} ${st.t} ──</span>`);
+  say(st.brief,"n",true);
+  $("#btn-hint").disabled=false; $("#btn-give").style.display="none";
+  render(); $("#in").focus();
+}
+function render(){renderMis();renderStage();renderSk();renderChips();hud();}
+function hud(){
+  $("#h-step").textContent=`STEP ${G.i+1} / ${ST.length}`;
+  $("#h-sk").textContent=Object.values(G.sk).filter(Boolean).length;
+  $("#h-score").textContent=G.score.toLocaleString();
+  $("#r-c").textContent=`${G.ins.length} / ${ST.length}`;
+  $("#l-c").textContent=`${Object.values(G.sk).filter(Boolean).length} / ${SKN}`;
+  const c=$("#h-combo");c.querySelector("b").textContent=G.combo;c.classList.toggle("hot",G.combo>=3);
+  $("#t-ps").textContent=G.s.cwd+(G.s.inited?"  ("+G.s.cur+")":"");
+}
+function renderMis(){const s=ST[G.i];
+  $("#mis").innerHTML=`<div class="n">${s.n}</div><h2>${s.t}</h2><p>${s.w}</p>
+    <div class="steps">${s.steps.map(x=>`<span class="stp ${G.done.has(x.id)?"on":""}" data-s="${x.id}"><span class="b">✓</span>${x.l}</span>`).join("")}</div>`;}
+function renderSk(){
+  const b=$("#skills");b.innerHTML="";let g="";
+  SK.forEach(k=>{
+    if(k.g!==g){g=k.g;b.innerHTML+=`<div class="skhead">${g}</div>`;}
+    const u=G.sk[k.id];
+    b.innerHTML+=`<div class="sk ${u?"":"lock"}" data-sk="${k.id}"><div class="c">${u?k.c:"？？？"}</div>
+      <div class="n">${u?k.n:"未習得"}</div>${u?`<div class="u">${u}回</div>`:""}</div>`;
+  });
+}
+const LN=[["wt","Working Tree","作業中のフォルダ"],["sa","ステージングエリア","控え室"],
+          ["lr","ローカルリポジトリ","個人の履歴"],["rr","リモートリポジトリ","GitHub・共有"]];
+const WR=[["add","git add","↩ restore"],["commit","git commit",""],["push","git push","↩ git pull"]];
+function renderStage(){
+  const s=G.s,box=$("#stage");
+  if(!s.inited){
+    box.innerHTML=`<div class="fsbox"><div class="h">📁 フォルダ<span class="p">${s.cwd}</span></div>
+      <div class="b">${(s.dirs[s.cwd]||[]).map(n=>`<span class="itm dir">${n.includes(".")?"📄":"📁"} ${n}</span>`).join("")||'<span class="emp">（空）</span>'}</div>
+      <div class="cfg">${s.name?`👤 ${s.name}`:'<span style="color:var(--dim)">名前は未設定</span>'}　${s.email?`✉ ${s.email}`:'<span style="color:var(--dim)">メールは未設定</span>'}
+      <span style="float:right;color:var(--dim)">git init すると、ここに履歴の保管場所ができる</span></div></div>`;
+    return;
+  }
+  let h='<div class="flow">';
+  LN.forEach((L,i)=>{
+    let b="";
+    if(L[0]==="wt") b=wt(s).map(x=>`<span class="itm">${x.name}<span class="g">新</span></span>`).join("")||'<span class="emp">変更なし</span>';
+    if(L[0]==="sa") b=sa(s).map(x=>`<span class="itm">${x.name}<span class="g s">控</span></span>`).join("")||'<span class="emp">空</span>';
+    if(L[0]==="lr") b=s.commits.map(c=>`<span class="itm cm"><b>${c.id}</b> ${c.msg}${c.br!=="main"?` <span style="color:var(--wt)">[${c.br}]</span>`:""}</span>`).join("")||'<span class="emp">履歴なし</span>';
+    if(L[0]==="rr") b=(s.commits.filter(c=>c.br==="main").slice(0,s.pushed).map(c=>`<span class="itm cm p"><b>${c.id}</b> ${c.msg}</span>`).join("")
+      +(s.remoteAhead?`<span class="itm cm p" style="border-style:dashed">同僚 ${s.remoteAhead}件（未取得）</span>`:"")
+      +(s.pr?`<span class="itm cm p" style="border-color:var(--wt);color:#bff0d4">PR: ${s.cur} → main</span>`:""))||'<span class="emp">未着</span>';
+    const br=L[0]==="lr"&&s.branches.length>1
+      ? `<div class="brow">${s.branches.map(x=>`<span class="bch ${x===s.cur?"cur":""}">${x}</span>`).join("")}</div>`:"";
+    h+=`<div class="zone ${L[0]}" data-z="${L[0]}"><div class="h"><span class="d"></span>${L[1]}</div><div class="j">${L[2]}</div>${br}<div class="b">${b}</div></div>`;
+    if(i<3) h+=`<div class="conn" data-w="${WR[i][0]}"><span class="wlbl">${WR[i][1]}</span>
+      <div class="wire"><span class="fl"></span><span class="dot"></span></div><span class="rev">${WR[i][2]||"&nbsp;"}</span></div>`;
+  });
+  box.innerHTML=h+"</div>";
+  const live={add:wt(s).length>0,commit:sa(s).length>0,push:mainC(s)>s.pushed};
+  $$(".conn").forEach(c=>{c.classList.toggle("live",!!live[c.dataset.w]);
+    if(c.dataset.w==="push")c.classList.toggle("liverev",s.remoteAhead>0);});
+}
+function renderChips(){
+  const st=ST[G.i],b=$("#chips");
+  b.innerHTML=`<span class="lb">入力補助</span>`+(st.chips||[]).map(c=>`<button class="chip">${c.replace(/&/g,"&amp;").replace(/</g,"&lt;")}</button>`).join("");
+  $$("#chips .chip").forEach(x=>x.onclick=()=>{$("#in").value=x.textContent;$("#in").focus();A.init();A.s("info");});
+}
+function addIns(k,v){if(G.insK.has(k))return;G.insK.add(k);G.ins.push({k,v});
+  const d=document.createElement("div");d.className="ins new";d.innerHTML=`<span class="k">${k}</span>${v}`;
+  $("#ins").prepend(d);hud();}
+
+/* ---------- terminal ---------- */
+function line(h){const o=$("#out"),d=document.createElement("div");d.innerHTML=h;o.appendChild(d);o.scrollTop=o.scrollHeight;}
+function echo(c,v,k){const o=$("#out"),d=document.createElement("div");d.className="cr";
+  d.innerHTML=`<span class="ct">$ ${esc(c)}</span><span class="vd ${k}">${v}</span>`;o.appendChild(d);o.scrollTop=o.scrollHeight;
+  G.log.push({t:el(),k:"cmd",v:c,r:v,cls:k,step:ST[G.i].n,cwd:G.s.cwd,br:G.s.cur});}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");}
+function flash(z){const e=$(`.zone[data-z="${z}"]`);if(e){e.classList.remove("flash");void e.offsetWidth;e.classList.add("flash");}}
+function zap(w,rev){const e=$(`.conn[data-w="${w}"]`);if(!e)return;e.classList.remove("zap","zapr");void e.offsetWidth;
+  e.classList.add(rev?"zapr":"zap");setTimeout(()=>e.classList.remove("zap","zapr"),750);}
+function shake(){const r=$("#inrow");r.classList.remove("shake");void r.offsetWidth;r.classList.add("shake");}
+
+let hi=-1;const IN=$("#in");
+IN.addEventListener("keydown",e=>{
+  if(e.key==="Enter"){const v=IN.value.trim();if(v){G.hist.unshift(v);hi=-1;IN.value="";exec(v);}}
+  else if(e.key==="ArrowUp"){e.preventDefault();if(hi<G.hist.length-1){hi++;IN.value=G.hist[hi];}}
+  else if(e.key==="ArrowDown"){e.preventDefault();if(hi>0){hi--;IN.value=G.hist[hi];}else{hi=-1;IN.value="";}}
+  else if(e.key==="Tab"){e.preventDefault();
+    const p=IN.value.split(/\s+/),l=p[p.length-1]||"";
+    const cand=G.s.files.map(f=>f.name).concat(G.s.dirs[G.s.cwd]||[],G.s.branches).filter(n=>n.startsWith(l));
+    if(cand.length===1){p[p.length-1]=cand[0];IN.value=p.join(" ")+" ";}
+    else if(cand.length>1)line(`<span class="dm">${cand.join("   ")}</span>`);}
+});
+$("#btn-hint").onclick=()=>{const st=ST[G.i];
+  line(`<span class="dm">ヒント${G.hintI+1}／${st.hints.length}： ${st.hints[Math.min(G.hintI,st.hints.length-1)]}</span>`);
+  G.hintI++;G.f.hint=1;if(G.hintI>=st.hints.length)$("#btn-hint").disabled=true;IN.focus();};
+$("#btn-sk").onclick=()=>{const l=SK.filter(k=>G.sk[k.id]);
+  line(l.length?`<span class="dm">使える技：\n${l.map(k=>"  "+k.c.padEnd(30," ")+k.n).join("\n")}</span>`
+   :`<span class="dm">まだ技を覚えていません。pwd から始めてみてください。</span>`);IN.focus();};
+$("#btn-give").onclick=()=>{$("#btn-give").style.display="none";giveUp();};
+
+const SUBS=["status","add","commit","push","pull","branch","switch","init","config","log","diff","restore","checkout"];
+const CLIS=["pwd","ls","mkdir","cd","git","gh"];
+function lev(a,b){const m=[];for(let i=0;i<=b.length;i++)m[i]=[i];for(let j=0;j<=a.length;j++)m[0][j]=j;
+  for(let i=1;i<=b.length;i++)for(let j=1;j<=a.length;j++)
+    m[i][j]=b[i-1]===a[j-1]?m[i-1][j-1]:Math.min(m[i-1][j-1]+1,m[i][j-1]+1,m[i-1][j]+1);return m[b.length][a.length];}
+function near(w,list){let best=null,bd=99;list.forEach(s=>{const d=lev(w,s);if(d<bd){bd=d;best=s;}});return bd<=2?best:null;}
+
+/* ---------- 実行 ---------- */
+function exec(raw){
+  A.init();
+  const s=G.s;
+  if(/[　”“]/.test(raw)){
+    echo(raw,"✕ 全角が混ざっている","n");
+    line(`<span class="er">error: unknown switch \`　'</span>`);
+    line(`<span class="why">コマンド部分は必ず半角です。日本語入力をオンにするのは引用符の<b>内側だけ</b>。<br>半角に直したものを入力欄に入れました。Enter で実行できます。</span>`);
+    IN.value=raw.replace(/　/g," ").replace(/[“”]/g,'"');
+    G.err++;G.combo=0;G.stuck++;A.s("ng");shake();hud();IN.focus();return;
+  }
+  const t=raw.trim().split(/\s+/); G.cmd++;
+  const unq=x=>x?x.replace(/^["']+|["']+$/g,""):x;
+  let out=[],ok=true,used=null,info=false;
+
+  const bad=(v,msg,why)=>{echo(raw,v,"n");if(msg)line(`<span class="er">${msg}</span>`);if(why)line(`<span class="why">${why}</span>`);
+    G.err++;G.combo=0;G.stuck++;A.s("ng");shake();render();coach();IN.focus();};
+
+  switch(t[0]){
+    case "pwd": out.push("/home/mori"+(s.cwd==="~"?"":s.cwd.replace("~",""))); G.f.pwd=1; used="pwd"; info=true; break;
+    case "ls": {const l=s.dirs[s.cwd]||[];out.push(l.length?l.join("   "):"（空）");
+      if(s.inited)out.push(`<span class="dm">.git （隠しフォルダ。ls -a で見える）</span>`);G.f.ls=1;used="ls";info=true;break;}
+    case "mkdir":{const n=unq(t[1]);
+      if(!n) return bad("✕ 名前がない","mkdir: missing operand","例: <code>mkdir project</code>");
+      if((s.dirs[s.cwd]||[]).includes(n)) return bad("✕ もうある",`mkdir: '${esc(n)}' はすでにあります`);
+      s.dirs[s.cwd]=(s.dirs[s.cwd]||[]).concat(n);s.dirs[s.cwd+"/"+n]=[];
+      out.push(`<span class="ok">${esc(n)} を作りました。（まだ中には入っていません）</span>`);used="mkdir";break;}
+    case "cd":{const n=unq(t[1]);
+      if(!n) return bad("✕ 行き先がない","cd: missing operand","例: <code>cd project</code>　1つ上へ戻るなら <code>cd ..</code>");
+      if(n===".."){ if(s.cwd==="~") return bad("○ これ以上は上がれない","","");
+        s.cwd=s.cwd.split("/").slice(0,-1).join("/")||"~";out.push(`<span class="ok">${s.cwd} へ移動</span>`);used="cd";break;}
+      if(!(s.dirs[s.cwd]||[]).includes(n)||n.includes("."))
+        return bad("✕ そのフォルダはない",`cd: ${esc(n)}: No such file or directory`,"先に <code>mkdir</code> で作ります。<code>ls</code> で今あるものを確認できます。");
+      s.cwd=s.cwd+"/"+n;s.dirs[s.cwd]=s.dirs[s.cwd]||[];out.push(`<span class="ok">${s.cwd} へ移動</span>`);used="cd";break;}
+    case "gh":{
+      if(t[1]==="pr"&&t[2]==="create"){
+        if(s.cur==="main") return bad("✕ main からは出せない","","PR は<b>枝から main へ</b>出すものです。先に枝を作って移ります。");
+        if(!s.commits.some(c=>c.br!=="main")) return bad("✕ 枝にコミットがない","","枝の上で commit してから PR を出します。");
+        s.pr=true;out.push(`<span class="ok">Creating pull request for ${s.cur} into main</span>`);
+        out.push(`<span class="dm">レビュー担当：佐藤さん　承認されるとマージできます。</span>`);break;}
+      return bad("✕ そのコマンドはない","gh: unknown command","PR を出すのは <code>gh pr create</code> です（GitHub の画面からでも出せます）。");}
+    case "git": break;
+    default:{
+      const g=near(t[0],CLIS);
+      return bad("✕ そんなコマンドはない",`${esc(t[0])}: command not found`,
+        g?`もしかして： <code>${g}</code>`:"左の技リストに使えるものが載っています。");}
+  }
+
+  if(t[0]==="git"){
+    const sub=t[1];
+    switch(sub){
+      case undefined: out.push(`<span class="dm">usage: git &lt;command&gt;</span>`);info=true;break;
+      case "config":{
+        const m=raw.match(/user\.(name|email)\s+"([^"]*)"/)||raw.match(/user\.(name|email)\s+'([^']*)'/);
+        if(!m) return bad("✕ 形が違う","","例: <code>git config --global user.name \"mori\"</code>　値は<b>引用符で囲みます</b>。");
+        if(m[1]==="name"){s.name=m[2];out.push(`<span class="ok">名前を ${esc(m[2])} に設定しました</span>`);}
+        else{s.email=m[2];out.push(`<span class="ok">メールを ${esc(m[2])} に設定しました</span>`);}
+        used="config";break;}
+      case "init":{
+        if(s.cwd==="~") return bad("✕ 場所が違う","","ここはホームです。<b>作業用フォルダの中</b>で実行します。先に <code>cd project</code>。");
+        if(s.inited) return bad("○ すでに初期化済み","","");
+        s.inited=true;out.push(`<span class="ok">Initialized empty Git repository in ${s.cwd}/.git/</span>`);
+        out.push(`<span class="dm">.git ができました。ここが履歴の保管場所です。</span>`);used="init";break;}
+      case "status":{
+        if(!s.inited) return bad("✕ リポジトリじゃない","fatal: not a git repository","先に <code>git init</code> が要ります。");
+        let o=`On branch ${s.cur}\n`;
+        const st=sa(s),w=wt(s),ah=mainC(s)-s.pushed;
+        if(s.cur==="main"&&ah>0)o+=`Your branch is ahead of 'origin/main' by ${ah} commit(s).\n  (use "git push" to publish your local commits)\n`;
+        if(st.length)o+=`\nChanges to be committed:\n  (use "git restore --staged <file>..." to unstage)\n`+st.map(f=>`        new file:   ${f.name}`).join("\n")+"\n";
+        if(w.length)o+=`\nUntracked files:\n  (use "git add <file>..." to include in what will be committed)\n`+w.map(f=>`        ${f.name}`).join("\n")+"\n";
+        if(!st.length&&!w.length)o+=`\nnothing to commit, working tree clean\n`;
+        out.push(esc(o));G.f.status=1;used="status";info=true;break;}
+      case "add":{
+        if(!s.inited) return bad("✕ リポジトリじゃない","fatal: not a git repository","先に <code>git init</code>。");
+        const tg=t.slice(2).filter(Boolean).map(unq);
+        if(!tg.length) return bad("✕ ファイル名がない","Nothing specified, nothing added.","例: <code>git add index.html</code>");
+        let n=0,miss=[];
+        tg.forEach(x=>{ if(x==="."||x==="-A"){wt(s).forEach(f=>{f.st="s";n++;});return;}
+          const f=s.files.find(y=>y.name===x); if(!f){miss.push(x);return;} if(f.st==="u"||f.st==="m"){f.st="s";n++;} });
+        if(miss.length) return bad("✕ そのファイルはない",`fatal: pathspec '${esc(miss[0])}' did not match any files`,"Tab キーで補完できます。");
+        if(!n){out.push(`<span class="dm">変化なし（すでに控え室にあります）</span>`);G.waste++;}
+        else{out.push(`<span class="ok">${n}件を控え室に入れました</span>`);flash("sa");zap("add");}
+        used="add";break;}
+      case "commit":{
+        const m=raw.match(/-m\s*"([^"]*)"/)||raw.match(/-m\s*'([^']*)'/)||raw.match(/-m\s+([^\s"'][^\s]*)/);
+        if(!m) return bad("✕ メッセージがない","Aborting commit due to empty commit message.",
+          '例: <code>git commit -m "feat: トップページを追加"</code>　<code>-m</code> を付けないとエディタが開きます。');
+        if(!sa(s).length) return bad("✕ 記録するものがない","nothing to commit","控え室が空です。先に <code>git add</code>。");
+        if(!s.name) return bad("✕ 名前が未設定","","誰がコミットしたか分かりません。先に <code>git config --global user.name</code>。");
+        const list=sa(s);
+        s.commits.push({id:hid(s.commits.length+1),msg:m[1],files:list.map(f=>f.name),br:s.cur});
+        list.forEach(f=>f.st="c");
+        out.push(`<span class="ok">[${s.cur} ${s.commits[s.commits.length-1].id}] ${esc(m[1])}</span>\n ${list.length} file(s) changed`);
+        flash("lr");zap("commit");used="commit";break;}
+      case "push":{
+        if(s.cur!=="main"){
+          if(!s.commits.some(c=>c.br===s.cur)) return bad("○ 送るものがない","","この枝にはまだコミットがありません。");
+          out.push(`<span class="ok">${s.cur} を送りました。GitHub で PR を出せます。</span>`);flash("rr");zap("push");used="push";break;}
+        const n=mainC(s)-s.pushed;
+        if(n<=0) return bad("○ 送るものがない","Everything up-to-date","未 push のコミットがありません。");
+        s.pushed=mainC(s);out.push(`<span class="ok">To github.com:team/project.git\n   main -> main   （${n}件を送信）</span>`);
+        flash("rr");zap("push");used="push";break;}
+      case "pull":{
+        if(!s.remoteAhead) return bad("○ 取り込むものがない","Already up to date.","");
+        const n=s.remoteAhead;s.remoteAhead=0;
+        for(let i=0;i<n;i++)s.commits.unshift({id:hid(s.commits.length+9+i),msg:"同僚の修正 "+(i+1),files:[],br:"main"});
+        s.pushed=mainC(s);
+        out.push(`<span class="ok">Fast-forward — ${n}件を取り込みました</span>`);flash("lr");zap("push",true);used="pull";break;}
+      case "branch":{
+        const n=unq(t[2]);
+        if(!n){out.push(s.branches.map(b=>(b===s.cur?"* ":"  ")+b).join("\n"));info=true;break;}
+        if(t[3]) return bad("✕ 名前にスペースは使えない",`fatal: '${esc(t.slice(2).join(" "))}' is not a valid branch name`,
+          `<code>${esc(t.slice(2).join("-"))}</code> のようにハイフンで繋ぎます。`);
+        if(s.branches.includes(n)) return bad("✕ もうある",`fatal: a branch named '${esc(n)}' already exists`);
+        s.branches.push(n);out.push(`<span class="ok">枝 ${esc(n)} を作りました。（まだ移っていません）</span>`);used="branch";break;}
+      case "switch": case "checkout":{
+        const n=unq(t[2]);
+        if(!n) return bad("✕ 行き先がない","fatal: missing branch name");
+        if(!s.branches.includes(n)) return bad("✕ そんな枝はない",`fatal: invalid reference: ${esc(n)}`,
+          `いまある枝： ${s.branches.map(b=>`<code>${b}</code>`).join(" ")}`);
+        if(s.cur===n) return bad("○ すでにそこ",`Already on '${esc(n)}'`);
+        s.cur=n;out.push(`<span class="ok">Switched to branch '${esc(n)}'</span>`);used="switch";break;}
+      default:{
+        const g=near(sub||"",SUBS);
+        return bad("✕ そんな技はない",`git: '${esc(sub||"")}' is not a git command`,
+          g?`もしかして： <code>git ${g}</code>`:"左の技リストを見てください。");}
+    }
+  }
+
+  /* 判定 */
+  const adv=[];ST[G.i].steps.forEach(x=>{if(!G.done.has(x.id)&&x.ck(s,G.f)){G.done.add(x.id);adv.push(x);G.f["done_"+x.id]=1;}});
+  const isNew = used && !G.sk[used];
+  if(used) G.sk[used]=(G.sk[used]||0)+1;
+
+  if(adv.length){
+    G.combo++;G.maxCombo=Math.max(G.maxCombo,G.combo);G.stuck=0;
+    const gain=Math.round(120*(1+Math.min(G.combo,9)*0.2));G.score+=gain;
+    echo(raw,`◎ 正解  +${gain}`,"o");out.forEach(o=>line(o));
+    A.s("ok",G.combo);const cb=$("#h-combo");cb.classList.remove("pulse");void cb.offsetWidth;cb.classList.add("pulse");
+    pop(cb,"+"+gain);
+    adv.forEach(x=>{const e=$(`.stp[data-s="${x.id}"]`);if(e)e.classList.add("just");});
+  } else if(isNew){
+    G.combo++;G.score+=80;G.stuck=0;echo(raw,"◎ 新しい技","o");out.forEach(o=>line(o));A.s("ok",G.combo);
+  } else if(info){ echo(raw,"○ 確認","i");out.forEach(o=>line(o));G.score+=10;A.s("info");
+  } else { echo(raw,"○ 実行","i");out.forEach(o=>line(o));A.s("info"); }
+
+  render();
+  if(isNew){const k=SK.find(x=>x.id===used); if(k) showLearn(k);}
+  const st=ST[G.i];
+  if(G.done.size===st.steps.length){ if(st.ins) addIns(st.ins.k,st.ins.v); setTimeout(finish,learnQ.length?1500:450); }
+  else coach();
+  IN.focus();
+}
+
+/* ---------- コーチ ---------- */
+function coach(){
+  const st=ST[G.i],s=G.s,f=G.f;
+  if(st.rescue&&G.done.size<st.steps.length){const r=st.rescue(s,f);
+    if(r){render();say(r.t,r.m,true);A.s("info");return;}}
+  if(G.i===1&&s.dirs["~"].includes("project")&&s.cwd==="~"&&!f.c1){f.c1=1;
+    say(`フォルダはできた。でも<b>まだ中に入っていない</b>。<code>cd project</code> で移動しよう。`,"t",true);return;}
+  if(G.i===7){
+    if(s.branches.length>1&&s.cur==="main"&&!f.c2){f.c2=1;
+      say(`枝はできた。でも<b>まだ移っていない</b>。ローカルリポジトリの旗を見てくれ、光ってるのは main のままだ。<br>この状態で commit すると main に入ってしまう。先に <code>git switch ${s.branches[s.branches.length-1]}</code>。`,"t",true);return;}
+    if(s.cur!=="main"&&!f.c3){f.c3=1;
+      say(`いま <b>${s.cur}</b> の上だ。ここでいくら失敗しても main は無傷。安心して add → commit しよう。`,"h");return;}
+  }
+  if(G.stuck>=3){G.stuck=0;G.f.rescued=(G.f.rescued||0)+1;
+    const nx=st.steps.find(x=>!G.done.has(x.id));
+    say(`手が止まってるな。残ってるのは「<b>${nx?nx.l:"仕上げ"}</b>」だ。<br>${st.hints[Math.min(G.hintI,st.hints.length-1)]}`,"t",true);
+    G.hintI=Math.min(G.hintI+1,st.hints.length-1);
+    if(G.f.rescued>=2&&$("#btn-give").style.display==="none"){
+      $("#btn-give").style.display="";
+      say(`まだ抜けられないなら<b>切り上げていい</b>。下にボタンを出した。詰まったまま終わるより次に進んだほうが覚えられる。`,"w",true);}
+  }
+}
+function giveUp(){
+  const st=ST[G.i],rest=st.steps.filter(x=>!G.done.has(x.id));
+  line(`<span class="dm">── ${st.n} を切り上げました ──</span>`);
+  rest.forEach(x=>G.done.add(x.id));G.f.gaveUp=1;
+  say(`ここは俺が引き取る。残ってたのは「${rest.map(x=>x.l).join("、")}」だ。<br>本来の手順は <code>${st.hints[st.hints.length-1]}</code><br>次いこう。`,"n",true);
+  render();setTimeout(finish,800);
+}
+
+/* ---------- 習得カード ---------- */
+let learnQ=[],modalGo=null;
+function showLearn(k){learnQ.push(k);if(learnQ.length===1)drain();}
+function drain(){
+  if(!learnQ.length)return;
+  const k=learnQ[0];A.s("learn");
+  const e=$(`.sk[data-sk="${k.id}"]`);if(e)e.classList.add("new");
+  $("#card").innerHTML=`<div class="tag">NEW SKILL</div><div class="cm">${esc(k.c)}</div><h3>${k.n}</h3>
+    <p>${k.d}${k.w?`<br><span style="color:#ffb0a0">⚠ ${k.w}</span>`:""}</p>
+    <div style="font-size:11px;color:var(--muted);margin-top:12px">おぼえた技 ${Object.values(G.sk).filter(Boolean).length} / ${SKN}</div>
+    <button class="mb" id="ok">わかった（Enter）</button>`;
+  $("#mask").classList.add("on");
+  const go=()=>{$("#mask").classList.remove("on");learnQ.shift();setTimeout(drain,160);};
+  $("#ok").onclick=go;modalGo=go;$("#ok").focus();
+  G.log.push({t:el(),k:"learn",v:k.c});
+}
+
+/* ---------- 完了 ---------- */
+function finish(){
+  const st=ST[G.i],miss=G.err+G.waste;
+  const rank=miss===0&&!G.f.hint&&!G.f.gaveUp?"S":miss<=1&&!G.f.gaveUp?"A":"B";
+  G.ranks[G.i]=rank;G.score+={S:500,A:320,B:180}[rank];
+  const secs=Math.round((Date.now()-G.jobStart)/1000);
+  G.stats[G.i]={n:st.n,t:st.t,rank,cmd:G.cmd,err:G.err,hint:G.hintI,secs,rescued:G.f.rescued||0,gave:!!G.f.gaveUp};
+  G.log.push({t:el(),k:"done",v:`${st.n} ${rank} / ${secs}秒 / エラー${G.err} ヒント${G.hintI}`});
+  if(st.ins)addIns(st.ins.k,st.ins.v);
+  A.s("done");hud();
+  const last=G.i>=ST.length-1;
+  setTimeout(()=>{
+    $("#card").innerHTML=`<div class="tag">${st.n} CLEAR</div><h3>${st.t}</h3><div class="rk ${rank}">${rank}</div>
+      <div style="text-align:left;background:#1a1f16;border:1px solid #2a4030;border-radius:9px;padding:11px;margin-top:8px">
+        <div style="font-size:10px;color:var(--gold);margin-bottom:4px">${st.ins.k}</div>
+        <div style="font-size:12.5px;line-height:1.75;color:var(--ink2)">${st.ins.v}</div></div>
+      <div class="rw"><span>コマンド / エラー / ヒント</span><b>${G.cmd} / ${G.err} / ${G.hintI}</b></div>
+      <div class="rw"><span>合計スコア</span><b>${G.score.toLocaleString()}</b></div>
+      <button class="mb" id="ok">${last?"1日を終える（Enter）":"次へ（Enter）"}</button>`;
+    $("#mask").classList.add("on");
+    const go=()=>{$("#mask").classList.remove("on");last?end():nextStep();};
+    $("#ok").onclick=go;modalGo=go;$("#ok").focus();
+  },400);
+}
+function end(){
+  const sc=G.ranks.filter(r=>r==="S").length;
+  $("#card").innerHTML=`<div class="tag">ALL CLEAR</div><h3>ノートの流れを、全部手で通した</h3>
+    <div class="rk ${sc>=6?"S":sc>=4?"A":"B"}">${sc>=6?"S":sc>=4?"A":"B"}</div>
+    <div class="rw"><span>おぼえた技</span><b>${Object.values(G.sk).filter(Boolean).length} / ${SKN}</b></div>
+    <div class="rw"><span>S ランク</span><b>${sc} / ${ST.length}</b></div>
+    <div class="rw"><span>合計スコア</span><b>${G.score.toLocaleString()}</b></div>
+    <div style="text-align:left;font-size:12.5px;line-height:1.9;margin-top:14px;color:var(--ink2)">
+      <span style="color:var(--gold)">pwd / ls / mkdir / cd</span> でPCの中を歩き<br>
+      <span style="color:var(--gold)">config → init</span> で場を作り<br>
+      <span style="color:var(--gold)">add → commit → push</span> で送り<br>
+      <span style="color:var(--gold)">pull</span> で受け取り<br>
+      <span style="color:var(--gold)">branch → PR</span> でレビューに出す<br>
+      <span style="color:var(--muted)">これが Git と GitHub の基本のワークフローです。</span></div>
+    <button class="mb" id="ok">もう一度（Enter）</button>
+    <button class="mb g" id="lg">ログを書き出す</button>`;
+  $("#mask").classList.add("on");
+  const go=()=>{$("#mask").classList.remove("on");boot();};
+  $("#ok").onclick=go;$("#lg").onclick=dumpLog;modalGo=go;$("#ok").focus();
+}
+document.addEventListener("keydown",e=>{
+  if($("#mask").classList.contains("on")&&(e.key==="Enter"||e.key===" ")){
+    e.preventDefault();if(modalGo){const g=modalGo;modalGo=null;g();}}
+});
+
+/* ---------- ログ ---------- */
+function dumpLog(){
+  const L=["# Git Desk 学習ログ","生成: "+new Date().toLocaleString("ja-JP"),"総プレイ時間: "+el(),"",
+   "## サマリー",`おぼえた技 ${Object.values(G.sk).filter(Boolean).length}/${SKN} ／ スコア ${G.score} ／ 最大コンボ ${G.maxCombo}`,"",
+   "## 技ごとの使用回数"];
+  SK.forEach(k=>L.push(`- ${k.c.padEnd(32)} ${G.sk[k.id]?G.sk[k.id]+"回":"未習得"}`));
+  L.push("","## ステップごとの結果");
+  G.stats.forEach(s=>{if(s)L.push(`- ${s.n} ${s.t} → ${s.rank} / ${s.secs}秒 / コマンド${s.cmd} / エラー${s.err} / ヒント${s.hint}${s.gave?" / 切り上げ":""}`);});
+  L.push("","## 操作の全記録");
+  G.log.forEach(e=>{
+    if(e.k==="cmd")L.push(`${e.t} [${e.step}] ${e.cwd}${e.br?" ("+e.br+")":""} $ ${e.v}   → ${e.r}`);
+    else if(e.k==="step")L.push("",`--- ${e.v} ---`);
+    else if(e.k==="learn")L.push(`${e.t} 【習得】 ${e.v}`);
+    else if(e.k==="done")L.push(`${e.t} 【完了】 ${e.v}`);
+    else if(e.k==="say")L.push(`${e.t}   先輩: ${e.v}`);});
+  L.push("","## 詰まったと思われる箇所");
+  let run=0,fl=[];
+  G.log.filter(e=>e.k==="cmd").forEach(e=>{if(e.cls==="n"){run++;if(run>=2)fl.push(`${e.t} [${e.step}] ${e.v} → ${e.r}`);}else run=0;});
+  L.push(fl.length?fl.join("\n"):"（連続でつまずいた箇所はありません）");
+  const b=new Blob([L.join("\n")],{type:"text/plain;charset=utf-8"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="gitdesk-log.txt";
+  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},400);
+}
+$("#btn-log").onclick=dumpLog;
+$("#btn-reset").onclick=()=>{if(confirm("最初からやり直しますか？"))boot();};
+
+/* ---------- start ---------- */
+let started=false;
+const go=()=>{if(started)return;started=true;A.init();$("#start").style.display="none";boot();};
+$("#btn-start").onclick=go;
+document.addEventListener("keydown",e=>{
+  if(!started&&(e.key==="Enter"||e.key===" ")){e.preventDefault();go();}
+});
+</script>
+</body>
+</html>
